@@ -889,4 +889,34 @@ const lootDungeon89=dungeonAction;dungeonAction=function(){let p=dungeon(),f=p?f
 const lootSprite89=sprite;sprite=function(key,x,y,color,dir){lootSprite89(key,x,y,color,dir);if(key!=='player'&&key!=='inside')return;let p=poses.get(key),l=lootState89(),i=l.items.find(i=>i.id===l.equipped.weapon&&i.base===s.rpg.weapon&&i.dur>0);if(p&&i&&i.rank>=2)rect(p.x*16+12,p.y*16+5,.5,6,['#ddd','#9bcf83','#87b8ff','#c7a0ed','#f0c46d'][i.rank])};
 let lootBtn89=document.createElement('button');lootBtn89.textContent='Loot, repair & enchant';lootBtn89.onclick=lootPanel89;$('menu82').append(lootBtn89);let lootEl89=document.createElement('section');lootEl89.id='lootPanel89';lootEl89.hidden=true;$('menu82').append(lootEl89);
 
+
+const recipesCraft89=[
+['Charcoal','Smelting',1,{hout:3},{charcoal:2}],
+['Iron ingot','Smelting',1,{erts:3,charcoal:1},{iron:1}],
+['Steel ingot','Smelting',3,{iron:2,charcoal:2},{steel:1}],
+['Silver ingot','Smelting',4,{silverOre:3,charcoal:1},{silver:1}],
+['Iron sword','Blacksmithing',1,{iron:2,hout:1},{zwaard:1}],
+['Steel armour','Blacksmithing',3,{steel:3},{harnas:1}],
+['Steel axe','Blacksmithing',2,{steel:2,hout:1},{bijl:1}],
+['Reinforced shield','Blacksmithing',2,{iron:2,hout:3},{schild:1}],
+['Hunter bow','Woodworking',2,{hout:5,fiber:2},{boog:1}],
+['Oak staff','Woodworking',1,{hout:4},{staf:1}],
+['Healing potion','Alchemy',1,{kruid:3},{drank:1}],
+['Mana tonic','Alchemy',2,{kruid:4,crystal:1},{manaTonic:1}],
+['Restorative elixir','Alchemy',4,{kruid:6,crystal:2},{elixir:1}],
+['Enchanting dust','Enchanting',1,{crystal:2,silver:1},{dust:2}],
+['Repair kit','Blacksmithing',2,{iron:1,hout:1},{repairKit:1}]
+];
+function craftState89(){return s.crafting89||(s.crafting89={xp:{},made:0})}
+function profLevel89(k){return 1+Math.floor(Math.sqrt((craftState89().xp[k]||0)/30))}
+function profXP89(k,n){let a=craftState89();a.xp[k]=(a.xp[k]||0)+n}
+function station89(k){let shop=s.inside?.shop;return k==='Alchemy'||k==='Enchanting'?shop==='herbal'||shop==='guild':k==='Woodworking'?shop==='smith'||shop==='market':shop==='smith'}
+function canMat89(m){return Object.entries(m).every(([k,n])=>(s.rpg.bag[k]||0)>=n)}
+function craftRecipe89(index){let r=recipesCraft89[index];if(!r||s.battle||!station89(r[1])||profLevel89(r[1])<r[2]||!canMat89(r[3]))return;for(let [k,n] of Object.entries(r[3]))spend(k,n);for(let [k,n] of Object.entries(r[4]))add(k,n);profXP89(r[1],8+r[2]*2);craftState89().made++;note('Crafted: '+r[0]);tick(15);save(false);craftPanel89()}
+const gatherCraft89=gather;gather=function(){let before={...s.rpg.bag};let out=gatherCraft89();if((s.rpg.bag.erts||0)>(before.erts||0)){profXP89('Mining',5);if(profLevel89('Mining')>=2&&rng()<.22)add('silverOre');if(profLevel89('Mining')>=3&&rng()<.12)add('crystal')}if((s.rpg.bag.kruid||0)>(before.kruid||0)){profXP89('Herbalism',4);if(rng()<.3)add('fiber');if(profLevel89('Herbalism')>=3&&rng()<.1)add('crystal')}if((s.rpg.bag.hout||0)>(before.hout||0))profXP89('Woodcutting',4);save(false);return out};
+function upgradeCraft89(id){let i=lootState89().items.find(i=>i.id===id);if(!i||s.battle||!station89('Blacksmithing')||profLevel89('Blacksmithing')<3||(i.upgrades||0)>=3||!canMat89({steel:2,dust:1}))return;spend('steel',2);spend('dust',1);i.upgrades=(i.upgrades||0)+1;i.bonus++;i.max+=5;i.dur=Math.min(i.max,i.dur+5);profXP89('Blacksmithing',15);tick(20);save(false);craftPanel89()}
+function useCraft89(k,id){if(s.battle)return;if(k==='repairKit'){let i=lootState89().items.find(i=>i.id===id);if(!i||i.dur>=i.max||!spend(k,1))return;i.dur=Math.min(i.max,i.dur+25)}else if(k==='manaTonic'||k==='elixir'){if(!spend(k,1))return;s.rpg.mana=Math.min(s.rpg.class==='magiër'?20:12,s.rpg.mana+8);if(k==='elixir')s.hp=Math.min(s.max,s.hp+20)}save(false);craftPanel89()}
+function craftPanel89(){let e=$('craftPanel89');e.hidden=false;e.replaceChildren();function txt(tag,t){let x=document.createElement(tag);x.textContent=t;e.append(x)}function btn(t,fn,disabled){let b=document.createElement('button');b.textContent=t;b.onclick=fn;b.disabled=disabled||!!s.battle;e.append(b)}txt('h2','Crafting & professions');txt('p','Use a smithy for metal and wood recipes, or herbalist / guild for alchemy and enchanting.');for(let k of ['Mining','Herbalism','Woodcutting','Smelting','Blacksmithing','Woodworking','Alchemy','Enchanting'])txt('p',k+' · Lv '+profLevel89(k)+' · XP '+(craftState89().xp[k]||0));txt('h3','Materials');txt('p',Object.entries(s.rpg.bag).filter(([k,n])=>n>0).map(([k,n])=>k+': '+n).join(' · '));for(let [j,r] of recipesCraft89.entries()){btn(r[0]+' · '+r[1]+' Lv '+r[2]+' · '+Object.entries(r[3]).map(([k,n])=>n+' '+k).join(', '),()=>craftRecipe89(j),!station89(r[1])||profLevel89(r[1])<r[2]||!canMat89(r[3]))}txt('h3','Equipment upgrades');for(let i of lootState89().items){btn(i.name+' +'+(i.upgrades||0)+' · upgrade (2 steel, 1 dust)',()=>upgradeCraft89(i.id),!station89('Blacksmithing')||profLevel89('Blacksmithing')<3||(i.upgrades||0)>=3||!canMat89({steel:2,dust:1}));btn('Repair '+i.name+' with kit',()=>useCraft89('repairKit',i.id),i.dur>=i.max||!canMat89({repairKit:1}))}for(let k of ['manaTonic','elixir'])btn('Use '+k,()=>useCraft89(k),!canMat89({[k]:1}))}
+let craftBtn89=document.createElement('button');craftBtn89.textContent='Advanced crafting & professions';craftBtn89.onclick=craftPanel89;$('menu82').append(craftBtn89);let craftEl89=document.createElement('section');craftEl89.id='craftPanel89';craftEl89.hidden=true;$('menu82').append(craftEl89);
+
 </script></html>
